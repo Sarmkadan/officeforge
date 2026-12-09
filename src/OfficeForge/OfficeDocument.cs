@@ -113,7 +113,7 @@ public static class OfficeDocument
     public static string Export(string path, ExportFormat format) => DetectKind(path) switch
     {
         DocumentKind.Workbook => WorkbookExporter.Export(path, format),
-        DocumentKind.Document => DocumentExporter.Export(path, format),
+        DocumentKind.Document => new DocumentExporter().Export(path, format),
         _ => PresentationExporter.Export(path, format)
     };
 #pragma warning restore CS0618

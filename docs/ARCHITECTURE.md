@@ -96,8 +96,12 @@ stateless, so no caching is needed.
 
 ### Export (`Export/Exporters.cs`)
 
-Three static exporters (`WorkbookExporter`, `DocumentExporter`,
-`PresentationExporter`), each supporting `ExportFormat.Text | Markdown | Json`:
+Three exporters (`WorkbookExporter`, `DocumentExporter`, `PresentationExporter`), each
+supporting `ExportFormat.Text | Markdown | Json`. `DocumentExporter` (`Export/DocumentExporter.cs`)
+is an instance class implementing `IDocumentExporter<DocumentModel>`; it takes an optional
+`ILogger<DocumentExporter>` (default: discards events) and emits LoggerMessage events
+`DocumentExportStarted`/`DocumentExportCompleted` (Information) and `UnsupportedParagraphSkipped`
+(Warning, paragraphs with an unknown `ParagraphKind` are dropped):
 
 - Workbook: text = tab-separated rows per sheet; markdown = one `##` section
   and pipe table per sheet (first row is the header, `|` escaped in cells);

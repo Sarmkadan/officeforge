@@ -198,7 +198,7 @@ public class ExporterTests
         var li = doc.AddParagraph(TemplateFillerTestsConstants.DocumentListItem, new RunStyle(Italic: true));
         li.Kind = ParagraphKind.ListItem;
         doc.AddParagraph(TemplateFillerTestsConstants.DocumentStrong, new RunStyle(Bold: true));
-        var md = DocumentExporter.ToMarkdown(doc);
+        var md = new DocumentExporter().ToMarkdown(doc);
         Assert.Contains(TemplateFillerTestsConstants.MarkdownTitle, md);
         Assert.Contains(TemplateFillerTestsConstants.MarkdownListItem, md);
         Assert.Contains(TemplateFillerTestsConstants.MarkdownStrong, md);
@@ -212,7 +212,7 @@ public class ExporterTests
     {
         var doc = new DocumentModel();
         doc.AddParagraph(TemplateFillerTestsConstants.HelloText);
-        var json = DocumentExporter.ToJson(doc);
+        var json = new DocumentExporter().ToJson(doc);
         Assert.Contains(TemplateFillerTestsConstants.JsonKindBody, json);
         Assert.Contains(TemplateFillerTestsConstants.JsonTextHello, json);
     }
