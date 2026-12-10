@@ -144,6 +144,81 @@ public class XlsxRoundTripTests : IDisposable, IXlsxRoundTripTests, IEquatable<X
         var sheet = new WorkbookModel().AddSheet("S");
         Assert.True(sheet["Z99"].IsEmpty);
     }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that XML special characters in text cells are preserved through write/read round-trip.
+    /// Note: XML normalizes \r\n and \r to \n, so the round-trip result has normalized line endings.
+    /// </summary>
+    public void WriteRead_PreservesXmlSpecialCharacters()
+    {
+        var workbook = new WorkbookModel();
+        var sheet = workbook.AddSheet("Data");
+        var input = "<>&\n\r\t";
+        // XML normalizes \r\n and \r to \n
+        var expected = "<>&\n\n\t";
+        sheet["A1"] = CellValue.FromText(input);
+        var path = TempPath("xml-special.xlsx");
+        OfficeDocument.SaveWorkbook(workbook, path);
+        var loaded = OfficeDocument.OpenWorkbook(path);
+        var data = Assert.Single(loaded.Sheets);
+        Assert.Equal(CellValueKind.Text, data["A1"].Kind);
+        Assert.Equal(expected, data["A1"].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that control characters (invalid in XML 1.0) are sanitized during write/read round-trip.
+    /// </summary>
+    public void WriteRead_SanitizesControlCharacters()
+    {
+        var workbook = new WorkbookModel();
+        var sheet = workbook.AddSheet("Data");
+        var input = "hello\x00world\x01test";
+        var expected = "helloworldtest"; // Control chars removed
+        sheet["A1"] = CellValue.FromText(input);
+        var path = TempPath("control-chars.xlsx");
+        OfficeDocument.SaveWorkbook(workbook, path);
+        var loaded = OfficeDocument.OpenWorkbook(path);
+        var data = Assert.Single(loaded.Sheets);
+        Assert.Equal(CellValueKind.Text, data["A1"].Kind);
+        Assert.Equal(expected, data["A1"].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that Unicode characters are preserved through write/read round-trip.
+    /// </summary>
+    public void WriteRead_PreservesUnicodeCharacters()
+    {
+        var workbook = new WorkbookModel();
+        var sheet = workbook.AddSheet("Data");
+        var input = "🎉😀中文";
+        sheet["A1"] = CellValue.FromText(input);
+        var path = TempPath("unicode.xlsx");
+        OfficeDocument.SaveWorkbook(workbook, path);
+        var loaded = OfficeDocument.OpenWorkbook(path);
+        var data = Assert.Single(loaded.Sheets);
+        Assert.Equal(CellValueKind.Text, data["A1"].Kind);
+        Assert.Equal(input, data["A1"].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that empty string text cells are preserved through write/read round-trip.
+    /// </summary>
+    public void WriteRead_PreservesEmptyString()
+    {
+        var workbook = new WorkbookModel();
+        var sheet = workbook.AddSheet("Data");
+        sheet["A1"] = CellValue.FromText(string.Empty);
+        var path = TempPath("empty-string.xlsx");
+        OfficeDocument.SaveWorkbook(workbook, path);
+        var loaded = OfficeDocument.OpenWorkbook(path);
+        var data = Assert.Single(loaded.Sheets);
+        Assert.Equal(CellValueKind.Text, data["A1"].Kind);
+        Assert.Equal(string.Empty, data["A1"].Text);
+    }
 }
 
 public class DocxRoundTripTests : IDisposable
@@ -190,5 +265,72 @@ public class DocxRoundTripTests : IDisposable
         Assert.Equal(DocumentKind.Document, OfficeDocument.DetectKind("b.DOCX"));
         Assert.Equal(DocumentKind.Presentation, OfficeDocument.DetectKind("c.pptx"));
         Assert.Throws<NotSupportedException>(() => OfficeDocument.DetectKind("d.pdf"));
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that XML special characters in text runs are preserved through write/read round-trip.
+    /// Note: XML normalizes \r\n and \r to \n, so the round-trip result has normalized line endings.
+    /// </summary>
+    public void WriteRead_PreservesXmlSpecialCharacters()
+    {
+        var doc = new DocumentModel();
+        var input = "<>&\n\r\t";
+        // XML normalizes \r\n and \r to \n
+        var expected = "<>&\n\n\t";
+        doc.AddParagraph(input);
+        var path = Path.Combine(_dir, "xml-special.docx");
+        OfficeDocument.SaveDocument(doc, path);
+        var loaded = OfficeDocument.OpenDocument(path);
+        Assert.Single(loaded.Paragraphs);
+        Assert.Equal(expected, loaded.Paragraphs[0].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that control characters (invalid in XML 1.0) are sanitized during write/read round-trip.
+    /// </summary>
+    public void WriteRead_SanitizesControlCharacters()
+    {
+        var doc = new DocumentModel();
+        var input = "hello\x00world\x01test";
+        var expected = "helloworldtest"; // Control chars removed
+        doc.AddParagraph(input);
+        var path = Path.Combine(_dir, "control-chars.docx");
+        OfficeDocument.SaveDocument(doc, path);
+        var loaded = OfficeDocument.OpenDocument(path);
+        Assert.Single(loaded.Paragraphs);
+        Assert.Equal(expected, loaded.Paragraphs[0].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that Unicode characters are preserved through write/read round-trip.
+    /// </summary>
+    public void WriteRead_PreservesUnicodeCharacters()
+    {
+        var doc = new DocumentModel();
+        var input = "🎉😀中文";
+        doc.AddParagraph(input);
+        var path = Path.Combine(_dir, "unicode.docx");
+        OfficeDocument.SaveDocument(doc, path);
+        var loaded = OfficeDocument.OpenDocument(path);
+        Assert.Single(loaded.Paragraphs);
+        Assert.Equal(input, loaded.Paragraphs[0].Text);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Verifies that empty string text runs are preserved through write/read round-trip.
+    /// </summary>
+    public void WriteRead_PreservesEmptyString()
+    {
+        var doc = new DocumentModel();
+        doc.AddParagraph(string.Empty);
+        var path = Path.Combine(_dir, "empty-string.docx");
+        OfficeDocument.SaveDocument(doc, path);
+        var loaded = OfficeDocument.OpenDocument(path);
+        Assert.Single(loaded.Paragraphs);
+        Assert.Equal(string.Empty, loaded.Paragraphs[0].Text);
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml;
@@ -95,7 +96,7 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
                     props.Append(new FontSize { Val = size.ToString(CultureInfo.InvariantCulture) });
 
                 if (props.HasChildren) run.RunProperties = props;
-                run.Append(new Text(runModel.Text) { Space = SpaceProcessingModeValues.Preserve });
+                run.Append(new Text(SanitizeForXml(runModel.Text)) { Space = SpaceProcessingModeValues.Preserve });
                 paragraph.Append(run);
             }
 
@@ -141,6 +142,29 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
 
     private static int ToTwips(double points) =>
         (int)Math.Round(points * TwipsPerPoint, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Removes characters that are not valid in XML 1.0 (control characters 0x00-0x08, 0x0B-0x0C, 0x0E-0x1F).
+    /// Valid characters: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
+    /// </summary>
+    private static string SanitizeForXml(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+            return input;
+
+        var sb = new StringBuilder(input.Length);
+        foreach (var c in input)
+        {
+            // XML 1.0 valid chars: #x9 (tab), #xA (LF), #xD (CR), #x20-#xD7FF, #xE000-#xFFFD, #x10000-#x10FFFF
+            // Invalid: #x00-#x08, #x0B-#x0C, #x0E-#x1F
+            if (c == '\t' || c == '\n' || c == '\r' || c >= ' ')
+            {
+                sb.Append(c);
+            }
+            // Skip invalid control characters silently
+        }
+        return sb.ToString();
+    }
 
     /// <summary>
     /// Asynchronously writes the supplied <paramref name="model"/> to the given <paramref name="stream"/>.
