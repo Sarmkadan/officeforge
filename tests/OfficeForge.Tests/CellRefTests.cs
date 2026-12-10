@@ -78,6 +78,55 @@ public class CellRefTests
         Assert.Throws<ArgumentException>(() => CellRef.Parse("   "));
     }
 
+    [Theory]
+    [InlineData("A+5")]
+    [InlineData("A 5")]
+    [InlineData("A-1")]
+    [InlineData("A5 ")]
+    public void Parse_NonDigitRow_ThrowsFormatException(string input)
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => CellRef.Parse(input));
+    }
+
+    [Fact]
+    public void Parse_ColumnLetterRunTooLong_ThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => CellRef.Parse("AAAAAAAAAAAAAA1"));
+    }
+
+    [Theory]
+    [InlineData("XFD1048576", true)]
+    [InlineData("XFE1", false)]
+    [InlineData("A1048577", false)]
+    [InlineData("A+5", false)]
+    [InlineData("A 5", false)]
+    [InlineData("A-1", false)]
+    [InlineData("AAAAAAAAAAAAAA1", false)]
+    public void TryParse_BoundaryAndMalformedInput_ReturnsExpectedResult(string input, bool expected)
+    {
+        // Act
+        var success = CellRef.TryParse(input, out _);
+
+        // Assert
+        Assert.Equal(expected, success);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void TryParse_NullOrWhitespace_ReturnsFalseAndDefault(string? input)
+    {
+        // Act
+        var success = CellRef.TryParse(input, out var cell);
+
+        // Assert
+        Assert.False(success);
+        Assert.Equal(default, cell);
+    }
+
     [Fact]
     public void TryParse_ValidInput_ReturnsTrueAndCellRef()
     {
