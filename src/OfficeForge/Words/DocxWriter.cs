@@ -9,6 +9,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using OfficeForge.Models;
+using OfficeForge.Internal;
 
 namespace OfficeForge.Words;
 
@@ -198,7 +199,7 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(path);
         ArgumentException.ThrowIfNullOrEmpty(path);
-        ValidatePath(path);
+        PathGuard.Validate(path);
         using var stream = File.Create(path);
         Write(model, stream);
     }
@@ -217,7 +218,7 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(path);
         ArgumentException.ThrowIfNullOrEmpty(path);
-        ValidatePath(path);
+        PathGuard.Validate(path);
 
         // Open the file stream with async enabled and delegate to the stream overload.
         await using var stream = new FileStream(
@@ -229,24 +230,5 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
             useAsync: true);
 
         await WriteAsync(model, stream, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static void ValidatePath(string path)
-    {
-        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-        {
-            throw new ArgumentException("The path contains invalid characters.", nameof(path));
-        }
-
-        // Check for path traversal attempts
-        var normalizedPath = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-        var parts = normalizedPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var part in parts)
-        {
-            if (part == ".." || part == ".")
-            {
-                throw new ArgumentException("The path cannot contain directory traversal sequences.", nameof(part));
-            }
-        }
     }
 }

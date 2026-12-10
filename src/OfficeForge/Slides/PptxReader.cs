@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Presentation;
 using OfficeForge.Models;
 using A = DocumentFormat.OpenXml.Drawing;
+using OfficeForge.Internal;
 
 namespace OfficeForge.Slides;
 
@@ -228,7 +229,7 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentException.ThrowIfNullOrEmpty(path);
-        ValidatePath(path);
+        PathGuard.Validate(path);
         using var stream = File.OpenRead(path);
         return Read(stream);
     }
@@ -240,29 +241,10 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
-        ValidatePath(path);
+        PathGuard.Validate(path);
 
         using var stream = File.OpenRead(path);
         return Read(stream, options);
-    }
-
-    private static void ValidatePath(string path)
-    {
-        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-        {
-            throw new ArgumentException("The path contains invalid characters.", nameof(path));
-        }
-
-        // Check for path traversal attempts
-        var normalizedPath = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-        var parts = normalizedPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var part in parts)
-        {
-            if (part == ".." || part == ".")
-            {
-                throw new ArgumentException("The path cannot contain directory traversal sequences.", nameof(part));
-            }
-        }
     }
 
     // IEquatable implementation

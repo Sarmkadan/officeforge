@@ -220,15 +220,4 @@ static void ValidatePath(string path)
     {
         throw new ArgumentException("The path contains invalid characters.", nameof(path));
     }
-
-    // Check for path traversal attempts
-    var normalizedPath = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-    var parts = normalizedPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-    foreach (var part in parts)
-    {
-        if (part == ".." || part == ".")
-        {
-            throw new ArgumentException("The path cannot contain directory traversal sequences.", nameof(part));
-        }
-    }
 }
