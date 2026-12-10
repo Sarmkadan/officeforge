@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using OfficeForge.Models;
@@ -25,78 +24,14 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
 
         options.Validate();
 
-        // Check stream length before opening as zip
-        if (stream.CanSeek && stream.Length > options.MaxUncompressedSize && options.MaxUncompressedSize > 0)
-        {
-            throw new DocumentTooLargeException(
-                $"Document exceeds maximum uncompressed size limit of {options.MaxUncompressedSize} bytes (actual: {stream.Length} bytes).")
-            {
-                LimitType = DocumentTooLargeException.SizeLimitType.MaxUncompressedSize,
-                MaxLimit = options.MaxUncompressedSize,
-                ActualValue = stream.Length
-            };
-        }
-
-        // Open as zip to check entry count and compression ratio before parsing
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-            using var zipArchive = new ZipArchive(stream, ZipArchiveMode.Read, true);
-
-            // Check entry count
-            if (options.MaxEntryCount > 0 && zipArchive.Entries.Count > options.MaxEntryCount)
-            {
-                throw new DocumentTooLargeException(
-                    $"Document contains {zipArchive.Entries.Count} entries, exceeding maximum entry count limit of {options.MaxEntryCount}.")
-                {
-                    LimitType = DocumentTooLargeException.SizeLimitType.MaxEntryCount,
-                    MaxLimit = options.MaxEntryCount,
-                    ActualValue = zipArchive.Entries.Count
-                };
-            }
-
-            // Check compression ratio by sampling a few entries
-            if (options.MaxCompressionRatio > 0)
-            {
-                long totalCompressedSize = 0;
-                long totalUncompressedSize = 0;
-                int entriesSampled = 0;
-                const int maxEntriesToSample = 100;
-
-                foreach (var entry in zipArchive.Entries)
-                {
-                    if (entriesSampled >= maxEntriesToSample) break;
-
-                    if (entry.Length <= 0) continue;
-
-                    totalCompressedSize += entry.CompressedLength;
-                    totalUncompressedSize += entry.Length;
-                    entriesSampled++;
-                }
-
-                if (entriesSampled > 0 && totalCompressedSize > 0)
-                {
-                    double ratio = (double)totalUncompressedSize / totalCompressedSize;
-                    if (ratio > options.MaxCompressionRatio)
-                    {
-                        throw new DocumentTooLargeException(
-                            $"Document compression ratio {ratio:N2}:1 exceeds maximum allowed ratio of {options.MaxCompressionRatio}:1.")
-                        {
-                            LimitType = DocumentTooLargeException.SizeLimitType.MaxCompressionRatio,
-                            MaxLimit = options.MaxCompressionRatio,
-                            ActualValue = (long)ratio
-                        };
-                    }
-                }
-            }
-
-            stream.Position = 0;
-        }
+        using var buffered = stream.CanSeek ? null : ZipPackageGuard.BufferBounded(stream, options);
+        var package = buffered ?? stream;
+        ZipPackageGuard.Validate(package, options);
 
         SpreadsheetDocument document;
         try
         {
-            document = SpreadsheetDocument.Open(stream, false);
+            document = SpreadsheetDocument.Open(package, false);
         }
         catch (OpenXmlPackageException ex)
         {
@@ -108,7 +43,6 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
             var workbookPart = document.WorkbookPart ?? throw new InvalidDataException("Workbook part missing.");
 
             // Check workbook part size
-            try
             {
                 using var partStream = workbookPart.GetStream();
                 var partLength = partStream.Length;
@@ -124,10 +58,6 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
                     };
                 }
             }
-            catch (IOException ex) when (ex is not DocumentTooLargeException)
-            {
-                // Stream is not accessible, skip size check
-            }
 
             var sharedStrings = workbookPart.SharedStringTablePart?.SharedStringTable?
                 .Elements<SharedStringItem>().Select(i => i.InnerText).ToArray() ?? [];
@@ -138,7 +68,6 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
                 if (workbookPart.GetPartById(relId) is not WorksheetPart worksheetPart) continue;
 
                 // Check worksheet part size
-                try
                 {
                     using var sheetStream = worksheetPart.GetStream();
                     var sheetLength = sheetStream.Length;
@@ -153,10 +82,6 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
                             PartName = $"Worksheet '{name}'"
                         };
                     }
-                }
-                catch (IOException ex) when (ex is not DocumentTooLargeException)
-                {
-                    // Stream is not accessible, skip size check
                 }
 
                 var sheetModel = model.AddSheet(name);

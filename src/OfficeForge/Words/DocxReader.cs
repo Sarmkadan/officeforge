@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -41,93 +40,14 @@ public sealed class DocxReader : IDocumentReader<DocumentModel>, IEquatable<Docx
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
 
-        // Check raw stream length before opening as zip (pre‑decompression size)
-        if (stream.CanSeek && options.MaxUncompressedSize > 0 && stream.Length > options.MaxUncompressedSize)
-        {
-            throw new DocumentTooLargeException(
-                $"Document exceeds maximum uncompressed size limit of {options.MaxUncompressedSize} bytes (actual: {stream.Length} bytes).")
-            {
-                LimitType = DocumentTooLargeException.SizeLimitType.MaxUncompressedSize,
-                MaxLimit = options.MaxUncompressedSize,
-                ActualValue = stream.Length
-            };
-        }
-
-        // Open as zip to enforce entry‑count, compression‑ratio and total decompressed size limits
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-            using var zipArchive = new ZipArchive(stream, ZipArchiveMode.Read, true);
-
-            // Entry count limit
-            if (options.MaxEntryCount > 0 && zipArchive.Entries.Count > options.MaxEntryCount)
-            {
-                throw new DocumentTooLargeException(
-                    $"Document contains {zipArchive.Entries.Count} entries, exceeding maximum entry count limit of {options.MaxEntryCount}.")
-                {
-                    LimitType = DocumentTooLargeException.SizeLimitType.MaxEntryCount,
-                    MaxLimit = options.MaxEntryCount,
-                    ActualValue = zipArchive.Entries.Count
-                };
-            }
-
-            // Total decompressed size limit
-            if (options.MaxUncompressedSize > 0)
-            {
-                long totalDecompressedSize = zipArchive.Entries.Sum(e => e.Length);
-                if (totalDecompressedSize > options.MaxUncompressedSize)
-                {
-                    throw new DocumentTooLargeException(
-                        $"Document total decompressed size {totalDecompressedSize} bytes exceeds limit of {options.MaxUncompressedSize} bytes.")
-                    {
-                        LimitType = DocumentTooLargeException.SizeLimitType.MaxUncompressedSize,
-                        MaxLimit = options.MaxUncompressedSize,
-                        ActualValue = totalDecompressedSize
-                    };
-                }
-            }
-
-            // Compression ratio limit (sampled)
-            if (options.MaxCompressionRatio > 0)
-            {
-                long totalCompressedSize = 0;
-                long totalUncompressedSize = 0;
-                int entriesSampled = 0;
-                const int maxEntriesToSample = 100;
-
-                foreach (var entry in zipArchive.Entries)
-                {
-                    if (entriesSampled >= maxEntriesToSample) break;
-                    if (entry.Length <= 0) continue;
-
-                    totalCompressedSize += entry.CompressedLength;
-                    totalUncompressedSize += entry.Length;
-                    entriesSampled++;
-                }
-
-                if (entriesSampled > 0 && totalCompressedSize > 0)
-                {
-                    double ratio = (double)totalUncompressedSize / totalCompressedSize;
-                    if (ratio > options.MaxCompressionRatio)
-                    {
-                        throw new DocumentTooLargeException(
-                            $"Document compression ratio {ratio:N2}:1 exceeds maximum allowed ratio of {options.MaxCompressionRatio}:1.")
-                        {
-                            LimitType = DocumentTooLargeException.SizeLimitType.MaxCompressionRatio,
-                            MaxLimit = options.MaxCompressionRatio,
-                            ActualValue = (long)ratio
-                        };
-                    }
-                }
-            }
-
-            stream.Position = 0;
-        }
+        using var buffered = stream.CanSeek ? null : ZipPackageGuard.BufferBounded(stream, options);
+        var package = buffered ?? stream;
+        ZipPackageGuard.Validate(package, options);
 
         WordprocessingDocument document;
         try
         {
-            document = WordprocessingDocument.Open(stream, false);
+            document = WordprocessingDocument.Open(package, false);
         }
         catch (OpenXmlPackageException ex)
         {
@@ -141,25 +61,18 @@ public sealed class DocxReader : IDocumentReader<DocumentModel>, IEquatable<Docx
             // Document part size check
             if (document.MainDocumentPart != null)
             {
-                try
+                using var partStream = document.MainDocumentPart.GetStream();
+                var partLength = partStream.Length;
+                if (options.MaxPartSize > 0 && partLength > options.MaxPartSize)
                 {
-                    using var partStream = document.MainDocumentPart.GetStream();
-                    var partLength = partStream.Length;
-                    if (options.MaxPartSize > 0 && partLength > options.MaxPartSize)
+                    throw new DocumentTooLargeException(
+                        $"Document part exceeds maximum size limit of {options.MaxPartSize} bytes (actual: {partLength} bytes).")
                     {
-                        throw new DocumentTooLargeException(
-                            $"Document part exceeds maximum size limit of {options.MaxPartSize} bytes (actual: {partLength} bytes).")
-                        {
-                            LimitType = DocumentTooLargeException.SizeLimitType.MaxPartSize,
-                            MaxLimit = options.MaxPartSize,
-                            ActualValue = partLength,
-                            PartName = "Document"
-                        };
-                    }
-                }
-                catch (IOException ex) when (ex is not DocumentTooLargeException)
-                {
-                    // Stream is not accessible, skip size check
+                        LimitType = DocumentTooLargeException.SizeLimitType.MaxPartSize,
+                        MaxLimit = options.MaxPartSize,
+                        ActualValue = partLength,
+                        PartName = "Document"
+                    };
                 }
             }
 
