@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\OfficeForge\OfficeForge.csproj" />
+    <ProjectReference Include="..\..\src\OfficeForge.Cli\OfficeForge.Cli.csproj" />
   </ItemGroup>
 </Project>

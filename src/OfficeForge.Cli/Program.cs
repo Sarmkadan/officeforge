@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using OfficeForge;
+using OfficeForge.Cli;
 using OfficeForge.Export;
 using OfficeForge.Models;
 using OfficeForge.Templates;
@@ -83,7 +84,7 @@ writeCell.SetHandler((string filePath, string cell, string value, string? sheetN
             ? workbook.AddSheet(sheetName ?? "Sheet1")
             : ResolveSheet(workbook, sheetName);
         resolvedSheetName = sheet.Name;
-        sheet[cell] = ParseValue(value);
+        sheet[cell] = CellValueParser.Parse(value);
         OfficeDocument.SaveWorkbook(workbook, file.FullName);
     }
     finally
@@ -190,13 +191,6 @@ static SheetModel ResolveSheet(WorkbookModel workbook, string? name)
     return workbook.FindSheet(name) ?? throw new InvalidOperationException($"Sheet '{name}' not found.");
 }
 
-static CellValue ParseValue(string value)
-{
-    if (value.StartsWith('=')) return CellValue.FromFormula(value[1..]);
-    if (bool.TryParse(value, out var b)) return CellValue.FromBoolean(b);
-    if (double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var n)) return CellValue.FromNumber(n);
-    return CellValue.FromText(value);
-}
 
 static void Log(bool verbose, string evt, params (string key, object? value)[] fields)
 {

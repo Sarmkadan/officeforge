@@ -14,6 +14,11 @@ namespace OfficeForge.Spreadsheets;
 public sealed class XlsxWriter : IDocumentWriter<WorkbookModel>, IEquatable<XlsxWriter>
 {
     /// <inheritdoc />
+    /// <remarks>
+    /// Number cells holding <see cref="double.NaN"/>, <see cref="double.PositiveInfinity"/> or
+    /// <see cref="double.NegativeInfinity"/> are written as the Excel error value <c>#NUM!</c>
+    /// instead of a numeric cell, so the output stays a valid workbook.
+    /// </remarks>
     public void Write(WorkbookModel model, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -104,9 +109,14 @@ public sealed class XlsxWriter : IDocumentWriter<WorkbookModel>, IEquatable<Xlsx
         var cell = new Cell { CellReference = cellRef.ToA1() };
         switch (value.Kind)
         {
-            case CellValueKind.Number:
+            case CellValueKind.Number when double.IsFinite(value.Number):
                 cell.DataType = CellValues.Number;
                 cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(value.Number.ToString(CultureInfo.InvariantCulture));
+                break;
+            case CellValueKind.Number:
+                // NaN and infinities have no numeric XML form that Excel accepts; write Excel's #NUM! error instead.
+                cell.DataType = CellValues.Error;
+                cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue("#NUM!");
                 break;
             case CellValueKind.Boolean:
                 cell.DataType = CellValues.Boolean;
