@@ -220,15 +220,9 @@ public sealed class DocxWriter : IDocumentWriter<DocumentModel>
         ArgumentException.ThrowIfNullOrEmpty(path);
         PathGuard.Validate(path);
 
-        // Open the file stream with async enabled and delegate to the stream overload.
-        await using var stream = new FileStream(
+        await AtomicFile.WriteAsync(
             path,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 4096,
-            useAsync: true);
-
-        await WriteAsync(model, stream, cancellationToken).ConfigureAwait(false);
+            stream => WriteAsync(model, stream, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 }
