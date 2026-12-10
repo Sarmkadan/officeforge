@@ -9,8 +9,9 @@ public sealed class ReaderOptions
 {
     /// <summary>
     /// Default options with conservative limits suitable for most server-side scenarios.
+    /// Each access returns a new instance, so mutating one returned instance does not affect other callers.
     /// </summary>
-    public static readonly ReaderOptions Default = new ReaderOptions
+    public static ReaderOptions Default => new ReaderOptions
     {
         MaxUncompressedSize = 50_000_000, // 50 MB
         MaxEntryCount = 10_000,
@@ -20,14 +21,26 @@ public sealed class ReaderOptions
 
     /// <summary>
     /// Default options with more permissive limits for trusted environments.
+    /// Each access returns a new instance, so mutating one returned instance does not affect other callers.
     /// </summary>
-    public static readonly ReaderOptions Permissive = new ReaderOptions
+    public static ReaderOptions Permissive => new ReaderOptions
     {
         MaxUncompressedSize = 200_000_000, // 200 MB
         MaxEntryCount = 50_000,
         MaxCompressionRatio = 200,
         MaxPartSize = 50_000_000 // 50 MB per part
     };
+
+    /// <summary>
+    /// Gets the limit values as a tuple, for value-based comparison and hashing by readers.
+    /// </summary>
+    internal (long MaxUncompressedSize, int MaxEntryCount, int MaxCompressionRatio, long MaxPartSize) Limits =>
+        (MaxUncompressedSize, MaxEntryCount, MaxCompressionRatio, MaxPartSize);
+
+    /// <summary>
+    /// Creates a shallow copy so that a reader keeps its own limits, independent of later changes to the source.
+    /// </summary>
+    internal ReaderOptions Snapshot() => (ReaderOptions)MemberwiseClone();
 
     /// <summary>
     /// Gets or sets the maximum allowed uncompressed size of the entire document in bytes.

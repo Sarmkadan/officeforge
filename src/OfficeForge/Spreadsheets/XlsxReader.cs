@@ -124,7 +124,7 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
                     };
                 }
             }
-            catch (IOException)
+            catch (IOException ex) when (ex is not DocumentTooLargeException)
             {
                 // Stream is not accessible, skip size check
             }
@@ -154,7 +154,7 @@ public sealed class XlsxReader : IDocumentReader<WorkbookModel>, IEquatable<Xlsx
                         };
                     }
                 }
-                catch (IOException)
+                catch (IOException ex) when (ex is not DocumentTooLargeException)
                 {
                     // Stream is not accessible, skip size check
                 }

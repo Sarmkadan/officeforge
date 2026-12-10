@@ -31,7 +31,7 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
     public PptxReader(ReaderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _defaultOptions = options;
+        _defaultOptions = options.Snapshot();
     }
 
     /// <inheritdoc />
@@ -158,7 +158,7 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
                     };
                 }
             }
-            catch (IOException)
+            catch (IOException ex) when (ex is not DocumentTooLargeException)
             {
                 // Stream is not accessible, skip size check
             }
@@ -188,7 +188,7 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
                         };
                     }
                 }
-                catch (IOException)
+                catch (IOException ex) when (ex is not DocumentTooLargeException)
                 {
                     // Stream is not accessible, skip size check
                 }
@@ -252,12 +252,12 @@ public sealed class PptxReader : IDocumentReader<PresentationModel>, IEquatable<
     {
         if (ReferenceEquals(null, other)) return false;
         if (ReferenceEquals(this, other)) return true;
-        return EqualityComparer<ReaderOptions>.Default.Equals(_defaultOptions, other._defaultOptions);
+        return _defaultOptions.Limits.Equals(other._defaultOptions.Limits);
     }
 
     public override bool Equals(object? obj) => Equals(obj as PptxReader);
 
-    public override int GetHashCode() => HashCode.Combine(_defaultOptions);
+    public override int GetHashCode() => _defaultOptions.Limits.GetHashCode();
 
     public static bool operator ==(PptxReader? left, PptxReader? right) => EqualityComparer<PptxReader>.Default.Equals(left, right);
 

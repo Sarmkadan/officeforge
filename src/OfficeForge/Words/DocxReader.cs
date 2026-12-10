@@ -28,7 +28,7 @@ public sealed class DocxReader : IDocumentReader<DocumentModel>, IEquatable<Docx
     public DocxReader(ReaderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _defaultOptions = options;
+        _defaultOptions = options.Snapshot();
     }
 
     /// <inheritdoc />
@@ -157,7 +157,7 @@ public sealed class DocxReader : IDocumentReader<DocumentModel>, IEquatable<Docx
                         };
                     }
                 }
-                catch (IOException)
+                catch (IOException ex) when (ex is not DocumentTooLargeException)
                 {
                     // Stream is not accessible, skip size check
                 }
@@ -229,12 +229,12 @@ public sealed class DocxReader : IDocumentReader<DocumentModel>, IEquatable<Docx
     public bool Equals(DocxReader? other)
     {
         if (other is null) return false;
-        return _defaultOptions.Equals(other._defaultOptions);
+        return _defaultOptions.Limits.Equals(other._defaultOptions.Limits);
     }
 
     public override bool Equals(object? obj) => Equals(obj as DocxReader);
 
-    public override int GetHashCode() => _defaultOptions?.GetHashCode() ?? 0;
+    public override int GetHashCode() => _defaultOptions.Limits.GetHashCode();
 
     public static bool operator ==(DocxReader? left, DocxReader? right) =>
         EqualityComparer<DocxReader>.Default.Equals(left, right);
