@@ -24,5 +24,6 @@
     <ProjectReference Include="../OfficeForge/OfficeForge.csproj" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="OfficeForge.Tests" />
+    <InternalsVisibleTo Include="OfficeForge.Cli.Tests" />
   </ItemGroup>
 </Project>

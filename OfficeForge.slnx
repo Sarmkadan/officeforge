@@ -4,6 +4,7 @@
     <Project Path="src/OfficeForge/OfficeForge.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OfficeForge.Cli.Tests/OfficeForge.Cli.Tests.csproj" />
     <Project Path="tests/OfficeForge.Tests/OfficeForge.Tests.csproj" />
   </Folder>
 </Solution>
